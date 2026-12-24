@@ -18,7 +18,7 @@
     "win": {
       "artifactName": "Winzapp-${version}-win-x64.${ext}",
       "icon": "build/icon.ico",
-      "signAndEditExecutable": false,
+      "signAndEditExecutable": true,
       "target": [
         {
           "arch": [
