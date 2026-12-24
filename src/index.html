@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Winzapp</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar" aria-label="Contas">
+    <div class="brand" >
+      <span class="brand-mark" aria-hidden="true">W</span>
+      <span>Winzapp</span>
+    </div>
+
+    <nav class="accounts" aria-label="Trocar de conta">
+      <button id="btn-pessoal" class="account" type="button" title="Conta pessoal (Ctrl+1)">
+        <span>Pessoal</span>
+        <span id="badge-pessoal" class="badge" hidden>0</span>
+      </button>
+      <button id="btn-business" class="account" type="button" title="Conta Business do ProfessorMG (Ctrl+2)">
+        <span>Business · ProfessorMG</span>
+        <span id="badge-business" class="badge" hidden>0</span>
+      </button>
+    </nav>
+
+    <div class="hint" title="Atalhos">Ctrl+1 / Ctrl+2 · Ctrl+Alt+W</div>
+  </header>
+  <main id="stage" aria-hidden="true"></main>
+  <script src="renderer.js"></script>
+</body>
+</html>

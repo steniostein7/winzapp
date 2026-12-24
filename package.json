@@ -1,0 +1,51 @@
+{
+  "author": "Stenio Stein",
+  "build": {
+    "appId": "br.com.winzapp.app",
+    "asar": true,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "portable": {
+      "artifactName": "Winzapp-${version}-portable.exe"
+    },
+    "productName": "Winzapp",
+    "win": {
+      "artifactName": "Winzapp-${version}-win-x64.${ext}",
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "arch": [
+            "x64"
+          ],
+          "target": "zip"
+        }
+      ]
+    }
+  },
+  "description": "Winzapp — app Windows leve sobre o WhatsApp Web, com contas Pessoal e Business isoladas.",
+  "devDependencies": {
+    "electron": "^35.7.5",
+    "electron-builder": "^26.0.12"
+  },
+  "license": "UNLICENSED",
+  "main": "src/main.js",
+  "name": "winzapp",
+  "private": true,
+  "scripts": {
+    "check": "node --check src/main.js && node --check src/preload.js && node --check src/renderer.js",
+    "dist": "electron-builder --win zip",
+    "dist:portable": "electron-builder --win portable",
+    "pack": "electron-builder --dir",
+    "start": "electron .",
+    "icon": "node tools/generate-icon.js",
+    "predist": "node tools/generate-icon.js"
+  },
+  "version": "0.1.0"
+}
