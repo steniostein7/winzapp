@@ -7,5 +7,8 @@ contextBridge.exposeInMainWorld('winzapp', {
   onState: (callback) => {
     ipcRenderer.on('state', (_event, state) => callback(state));
   },
-  ready: () => ipcRenderer.send('renderer:ready')
+  ready: () => ipcRenderer.send('renderer:ready'),
+  openSettings: () => ipcRenderer.send('settings:open'),
+  getSettings: () => ipcRenderer.invoke('settings:get'),
+  updateSettings: (patch) => ipcRenderer.invoke('settings:update', patch)
 });

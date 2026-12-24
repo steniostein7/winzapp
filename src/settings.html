@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Winzapp — Configurações</title>
+  <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <main>
+    <h1>Configurações</h1>
+
+    <section>
+      <h2>Atalho global mostrar/ocultar</h2>
+      <p class="help">
+        Nenhum atalho vem ativo por padrão. Se quiser um, clique em
+        <strong>Capturar</strong> e pressione a combinação. Ela precisa ter
+        Ctrl, Alt, Shift ou Win junto de outra tecla. Evite combinações que o
+        seu teclado usa para digitar símbolos.
+      </p>
+      <div class="row">
+        <span id="shortcut-value" class="shortcut-value">Sem atalho</span>
+        <button id="shortcut-capture" type="button">Capturar</button>
+        <button id="shortcut-clear" type="button">Sem atalho</button>
+      </div>
+      <p id="shortcut-status" class="status" role="status"></p>
+    </section>
+
+    <section>
+      <h2>Comportamento</h2>
+      <label class="check">
+        <input id="launch-at-login" type="checkbox">
+        <span>Iniciar com o Windows</span>
+      </label>
+      <label class="check">
+        <input id="start-minimized" type="checkbox">
+        <span>Iniciar minimizado na bandeja</span>
+      </label>
+      <label class="check">
+        <input id="close-to-tray" type="checkbox">
+        <span>Fechar minimiza para a bandeja</span>
+      </label>
+      <p class="help">Desligado, fechar a janela encerra o Winzapp de verdade.</p>
+    </section>
+
+    <section>
+      <h2>Notificações</h2>
+      <label class="check">
+        <input id="notify-pessoal" type="checkbox">
+        <span>Conta Pessoal</span>
+      </label>
+      <label class="check">
+        <input id="notify-business" type="checkbox">
+        <span>Conta Business</span>
+      </label>
+      <p class="help">
+        Vale para novas notificações. Se uma conta já estava aberta, pode ser
+        preciso recarregá-la (Ctrl+Shift+R) para o WhatsApp Web perceber a mudança.
+      </p>
+    </section>
+
+    <section>
+      <h2>Trocar de conta</h2>
+      <p class="help">
+        Clique nas abas Pessoal/Business, use Ctrl+1 e Ctrl+2, ou os botões
+        laterais do mouse: voltar vai para Pessoal e avançar vai para Business.
+      </p>
+    </section>
+
+    <p id="save-status" class="status" role="status"></p>
+  </main>
+  <script src="settings.js"></script>
+</body>
+</html>

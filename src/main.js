@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * Winzapp v0.1
+ * Winzapp v0.2
  * Casca leve sobre o WhatsApp Web oficial (https://web.whatsapp.com).
  * Não usa API não oficial, não automatiza mensagens e não lê conversas.
  * Cada conta roda em uma partição persistente isolada do Electron/Chromium,
@@ -25,11 +25,10 @@ const {
 
 const WHATSAPP_URL = 'https://web.whatsapp.com';
 const TOP_BAR_HEIGHT = 48;
-const GLOBAL_SHORTCUT = 'Control+Alt+W';
 
 const ACCOUNTS = [
   { id: 'pessoal', label: 'Pessoal', partition: 'persist:pessoal' },
-  { id: 'business', label: 'Business · ProfessorMG', partition: 'persist:business' }
+  { id: 'business', label: 'Business', partition: 'persist:business' }
 ];
 
 let mainWindow = null;
@@ -39,6 +38,8 @@ let activeAccount = 'pessoal';
 const views = new Map(); // id -> WebContentsView
 const unread = { pessoal: 0, business: 0 };
 let settings = null;
+let settingsWindow = null;
+let shortcutError = null;
 let saveTimer = null;
 
 // ---------------------------------------------------------------------------
@@ -46,28 +47,57 @@ let saveTimer = null;
 // ---------------------------------------------------------------------------
 
 function settingsPath() {
+  return path.join(app.getPath('userData'), 'settings.json');
+}
+
+function legacySettingsPath() {
   return path.join(app.getPath('userData'), 'winzapp-settings.json');
 }
 
-function loadSettings() {
-  const defaults = {
+function defaultSettings() {
+  return {
     activeAccount: 'pessoal',
     zoom: { pessoal: 1, business: 1 },
-    window: { width: 1280, height: 820, x: undefined, y: undefined, maximized: false }
+    window: { width: 1280, height: 820, x: undefined, y: undefined, maximized: false },
+    // Nenhum atalho global por padrão: Ctrl+Alt+W digita "?" em teclado ABNT.
+    globalShortcut: null,
+    launchAtLogin: false,
+    closeToTray: true,
+    startMinimized: false,
+    notifications: { pessoal: true, business: true }
   };
-  try {
-    const raw = fs.readFileSync(settingsPath(), 'utf8');
-    const parsed = JSON.parse(raw);
-    return {
-      activeAccount: ACCOUNTS.some((a) => a.id === parsed.activeAccount)
-        ? parsed.activeAccount
-        : defaults.activeAccount,
-      zoom: { ...defaults.zoom, ...(parsed.zoom || {}) },
-      window: { ...defaults.window, ...(parsed.window || {}) }
-    };
-  } catch {
-    return defaults;
+}
+
+function normalizeSettings(parsed) {
+  const defaults = defaultSettings();
+  const src = parsed && typeof parsed === 'object' ? parsed : {};
+  return {
+    activeAccount: ACCOUNTS.some((a) => a.id === src.activeAccount)
+      ? src.activeAccount
+      : defaults.activeAccount,
+    zoom: { ...defaults.zoom, ...(src.zoom || {}) },
+    window: { ...defaults.window, ...(src.window || {}) },
+    globalShortcut:
+      typeof src.globalShortcut === 'string' && src.globalShortcut.trim()
+        ? src.globalShortcut.trim()
+        : null,
+    launchAtLogin: src.launchAtLogin === true,
+    closeToTray: src.closeToTray !== false,
+    startMinimized: src.startMinimized === true,
+    notifications: { ...defaults.notifications, ...(src.notifications || {}) }
+  };
+}
+
+function loadSettings() {
+  // settings.json é o arquivo atual; winzapp-settings.json é o da v0.1 (migração).
+  for (const file of [settingsPath(), legacySettingsPath()]) {
+    try {
+      return normalizeSettings(JSON.parse(fs.readFileSync(file, 'utf8')));
+    } catch {
+      /* ausente ou corrompido: tenta o próximo / usa padrões */
+    }
   }
+  return defaultSettings();
 }
 
 function saveSettings() {
@@ -80,6 +110,73 @@ function saveSettings() {
       console.error('Não foi possível salvar as configurações:', err);
     }
   }, 250);
+}
+
+function publicSettings() {
+  return {
+    globalShortcut: settings.globalShortcut,
+    shortcutError,
+    launchAtLogin: settings.launchAtLogin,
+    closeToTray: settings.closeToTray,
+    startMinimized: settings.startMinimized,
+    notifications: { ...settings.notifications }
+  };
+}
+
+const ACCELERATOR_RE =
+  /^(Control|Alt|Shift|Super|CommandOrControl)(\+(Control|Alt|Shift|Super|CommandOrControl))*\+([A-Za-z0-9]|F([1-9]|1[0-9]|2[0-4])|Space|Tab|Backspace|Delete|Insert|Return|Enter|Up|Down|Left|Right|Home|End|PageUp|PageDown|Plus|Minus|Comma|Period|Slash|Backslash|Semicolon|Quote|BracketLeft|BracketRight|Backquote)$/;
+
+function isValidAccelerator(accelerator) {
+  if (typeof accelerator !== 'string') return false;
+  const parts = accelerator.split('+');
+  const modifiers = parts.slice(0, -1);
+  if (modifiers.length === 0) return false; // exige ao menos um modificador
+  if (new Set(modifiers).size !== modifiers.length) return false;
+  return ACCELERATOR_RE.test(accelerator);
+}
+
+// Registra o atalho global pedido. Retorna {ok} ou {ok:false,error}.
+// Em caso de falha, restaura o atalho anterior e não altera settings.
+function applyGlobalShortcut(accelerator) {
+  const previous = settings.globalShortcut;
+  globalShortcut.unregisterAll();
+  if (!accelerator) {
+    settings.globalShortcut = null;
+    shortcutError = null;
+    return { ok: true };
+  }
+  if (!isValidAccelerator(accelerator)) {
+    if (previous) globalShortcut.register(previous, toggleWindow);
+    return { ok: false, error: `Combinação inválida: ${accelerator}` };
+  }
+  let registered = false;
+  try {
+    registered = globalShortcut.register(accelerator, toggleWindow);
+  } catch {
+    registered = false;
+  }
+  if (!registered) {
+    if (previous) globalShortcut.register(previous, toggleWindow);
+    return {
+      ok: false,
+      error: `Não foi possível registrar ${accelerator}. Ele provavelmente já está em uso por outro programa.`
+    };
+  }
+  settings.globalShortcut = accelerator;
+  shortcutError = null;
+  return { ok: true };
+}
+
+function applyLaunchAtLogin() {
+  if (process.platform !== 'win32' && process.platform !== 'darwin') return;
+  try {
+    app.setLoginItemSettings({
+      openAtLogin: settings.launchAtLogin,
+      openAsHidden: settings.startMinimized
+    });
+  } catch (err) {
+    console.error('Não foi possível ajustar iniciar com o sistema:', err);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -137,10 +234,13 @@ function configureSession(account) {
     'fullscreen',
     'pointerLock'
   ]);
+  const permissionAllowed = (permission) =>
+    allowed.has(permission) &&
+    (permission !== 'notifications' || settings.notifications[account.id] !== false);
   ses.setPermissionRequestHandler((_webContents, permission, callback) => {
-    callback(allowed.has(permission));
+    callback(permissionAllowed(permission));
   });
-  ses.setPermissionCheckHandler((_webContents, permission) => allowed.has(permission));
+  ses.setPermissionCheckHandler((_webContents, permission) => permissionAllowed(permission));
 
   // Downloads: salva na pasta Downloads com nome único e avisa ao concluir.
   ses.on('will-download', (_event, item) => {
@@ -159,7 +259,7 @@ function configureSession(account) {
     }
     item.setSavePath(target);
     item.once('done', (_e, state) => {
-      if (Notification.isSupported()) {
+      if (Notification.isSupported() && settings.notifications[account.id] !== false) {
         new Notification({
           title: state === 'completed' ? 'Download concluído' : 'Download interrompido',
           body: filename
@@ -245,6 +345,17 @@ function changeZoom(accountId, delta) {
   setZoom(accountId, (settings.zoom[accountId] || 1) + delta);
 }
 
+function handleAppCommand(event, command) {
+  // Botões laterais do mouse: voltar -> Pessoal, avançar -> Business.
+  if (command === 'browser-backward') {
+    event.preventDefault();
+    switchAccount('pessoal');
+  } else if (command === 'browser-forward') {
+    event.preventDefault();
+    switchAccount('business');
+  }
+}
+
 function createAccountView(account) {
   configureSession(account);
   const view = new WebContentsView({
@@ -289,6 +400,7 @@ function createAccountView(account) {
   });
 
   wc.on('before-input-event', (event, input) => handleShortcuts(account.id, event, input));
+  wc.on('app-command', handleAppCommand);
 
   wc.on('did-fail-load', (_event, errorCode, errorDescription, validatedURL, isMainFrame) => {
     if (isMainFrame && errorCode !== -3 /* ERR_ABORTED */) {
@@ -382,8 +494,11 @@ function createWindow() {
 
   mainWindow.once('ready-to-show', () => {
     if (settings.window.maximized) mainWindow.maximize();
-    mainWindow.show();
     switchAccount(activeAccount);
+    if (!settings.startMinimized) {
+      mainWindow.show();
+      views.get(activeAccount)?.webContents.focus();
+    }
   });
 
   mainWindow.on('resize', () => {
@@ -401,18 +516,93 @@ function createWindow() {
   });
   mainWindow.on('focus', () => mainWindow.flashFrame(false));
 
-  // Fechar minimiza para a bandeja; sair de verdade é pelo menu da bandeja.
+  // Fechar minimiza para a bandeja (configurável); desligado, fecha de verdade.
   mainWindow.on('close', (event) => {
     rememberWindowState();
-    if (!isQuitting) {
+    if (!isQuitting && settings.closeToTray) {
       event.preventDefault();
       mainWindow.hide();
+    } else if (!isQuitting) {
+      isQuitting = true;
     }
   });
 
   mainWindow.webContents.on('before-input-event', (event, input) =>
     handleShortcuts(activeAccount, event, input)
   );
+  mainWindow.on('app-command', handleAppCommand);
+  mainWindow.webContents.on('app-command', handleAppCommand);
+}
+
+
+// ---------------------------------------------------------------------------
+// Janela de configurações (engrenagem)
+// ---------------------------------------------------------------------------
+
+function openSettingsWindow() {
+  if (settingsWindow && !settingsWindow.isDestroyed()) {
+    settingsWindow.focus();
+    return;
+  }
+  settingsWindow = new BrowserWindow({
+    width: 480,
+    height: 620,
+    minWidth: 420,
+    minHeight: 520,
+    parent: mainWindow || undefined,
+    modal: Boolean(mainWindow),
+    title: 'Winzapp — Configurações',
+    icon: path.join(__dirname, '..', 'build', 'icon.png'),
+    backgroundColor: '#111b21',
+    autoHideMenuBar: true,
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+  settingsWindow.setMenuBarVisibility(false);
+  settingsWindow.loadFile(path.join(__dirname, 'settings.html'));
+  settingsWindow.once('ready-to-show', () => settingsWindow.show());
+  settingsWindow.on('closed', () => {
+    settingsWindow = null;
+  });
+}
+
+function registerIpc() {
+  ipcMain.on('account:switch', (_event, id) => {
+    if (ACCOUNTS.some((a) => a.id === id)) switchAccount(id);
+  });
+  ipcMain.on('renderer:ready', publishState);
+  ipcMain.on('settings:open', openSettingsWindow);
+  ipcMain.handle('settings:get', () => publicSettings());
+  ipcMain.handle('settings:update', (_event, patch) => {
+    const src = patch && typeof patch === 'object' ? patch : {};
+
+    if ('globalShortcut' in src) {
+      const result = applyGlobalShortcut(src.globalShortcut || null);
+      if (!result.ok) {
+        // Não salva o atalho que falhou; devolve o estado válido + erro.
+        return { ok: false, error: result.error, settings: publicSettings() };
+      }
+      updateTrayMenu();
+    }
+    if ('launchAtLogin' in src) settings.launchAtLogin = src.launchAtLogin === true;
+    if ('closeToTray' in src) settings.closeToTray = src.closeToTray !== false;
+    if ('startMinimized' in src) settings.startMinimized = src.startMinimized === true;
+    if (src.notifications && typeof src.notifications === 'object') {
+      for (const account of ACCOUNTS) {
+        if (account.id in src.notifications) {
+          settings.notifications[account.id] = src.notifications[account.id] !== false;
+        }
+      }
+    }
+    applyLaunchAtLogin();
+    saveSettings();
+    return { ok: true, settings: publicSettings() };
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -439,7 +629,7 @@ function updateTrayMenu() {
         }
       },
       {
-        label: 'Business · ProfessorMG',
+        label: 'Business',
         type: 'radio',
         checked: activeAccount === 'business',
         click: () => {
@@ -449,7 +639,7 @@ function updateTrayMenu() {
       },
       { type: 'separator' },
       {
-        label: 'Mostrar / ocultar (Ctrl+Alt+W)',
+        label: settings?.globalShortcut ? `Mostrar / ocultar (${settings.globalShortcut})` : 'Mostrar / ocultar',
         click: toggleWindow
       },
       { type: 'separator' },
@@ -488,13 +678,22 @@ if (!gotLock) {
     settings = loadSettings();
     activeAccount = settings.activeAccount;
 
+    registerIpc();
     createWindow();
     createTray();
     publishState();
+    applyLaunchAtLogin();
 
-    const registered = globalShortcut.register(GLOBAL_SHORTCUT, toggleWindow);
-    if (!registered) {
-      console.warn(`Atalho global ${GLOBAL_SHORTCUT} indisponível (talvez já em uso).`);
+    // Sem atalho global por padrão. Só registra se o usuário configurou um.
+    if (settings.globalShortcut) {
+      const saved = settings.globalShortcut;
+      const result = applyGlobalShortcut(saved);
+      if (!result.ok) {
+        settings.globalShortcut = saved; // mantém salvo; erro aparece nas configurações
+        shortcutError = result.error;
+        console.warn(result.error);
+      }
+      updateTrayMenu();
     }
 
     app.on('activate', showWindow);
@@ -509,7 +708,7 @@ if (!gotLock) {
     globalShortcut.unregisterAll();
   });
 
-  // A janela só fecha de verdade pelo "Sair" da bandeja.
+  // Com fechar-para-bandeja desligado, fechar a janela encerra o app.
   app.on('window-all-closed', () => {
     if (isQuitting) app.quit();
   });

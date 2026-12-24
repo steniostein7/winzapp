@@ -22,4 +22,20 @@ window.winzapp.onState((state) => {
   }
 });
 
+document.getElementById('btn-settings').addEventListener('click', () => {
+  window.winzapp.openSettings();
+});
+
+// Botões laterais do mouse sobre a barra superior:
+// voltar (botão 3) -> Pessoal, avançar (botão 4) -> Business.
+window.addEventListener('mouseup', (event) => {
+  if (event.button === 3) {
+    event.preventDefault();
+    window.winzapp.switchAccount('pessoal');
+  } else if (event.button === 4) {
+    event.preventDefault();
+    window.winzapp.switchAccount('business');
+  }
+});
+
 window.winzapp.ready();

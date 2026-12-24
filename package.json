@@ -39,7 +39,7 @@
   "name": "winzapp",
   "private": true,
   "scripts": {
-    "check": "node --check src/main.js && node --check src/preload.js && node --check src/renderer.js",
+    "check": "node --check src/main.js && node --check src/preload.js && node --check src/renderer.js && node --check src/settings.js",
     "dist": "electron-builder --win zip",
     "dist:portable": "electron-builder --win portable",
     "pack": "electron-builder --dir",
@@ -47,5 +47,5 @@
     "icon": "node tools/generate-icon.js",
     "predist": "node tools/generate-icon.js"
   },
-  "version": "0.1.0"
+  "version": "0.2.0"
 }

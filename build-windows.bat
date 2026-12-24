@@ -15,7 +15,7 @@ call npx electron-builder --win zip -c.win.signAndEditExecutable=true
 if errorlevel 1 goto :erro
 
 echo.
-echo Pronto. O zip esta em dist\Winzapp-0.1.0-win-x64.zip
+echo Pronto. O zip esta em dist\Winzapp-0.2.0-win-x64.zip
 echo Extraia e execute Winzapp.exe. Nao precisa instalar.
 pause
 exit /b 0
