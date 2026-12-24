@@ -31,7 +31,7 @@ jobs:
         run: node tools/generate-icon.js
 
       - name: Compilar pacote Windows (ícone embutido no .exe)
-        run: npx electron-builder --win zip -c.win.signAndEditExecutable=true
+        run: npx electron-builder --win zip
 
       - name: Publicar .zip como artifact
         uses: actions/upload-artifact@v4
