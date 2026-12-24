@@ -1,0 +1,46 @@
+name: Build Windows
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node.js LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Gerar ícone
+        run: node tools/generate-icon.js
+
+      - name: Compilar pacote Windows (ícone embutido no .exe)
+        run: npx electron-builder --win zip -c.win.signAndEditExecutable=true
+
+      - name: Publicar .zip como artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Winzapp-windows
+          path: dist/*.zip
+          if-no-files-found: error
+
+      - name: Anexar .zip à Release (somente em tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.zip
+          generate_release_notes: true
