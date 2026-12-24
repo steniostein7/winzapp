@@ -25,6 +25,13 @@ const {
 
 const WHATSAPP_URL = 'https://web.whatsapp.com';
 const TOP_BAR_HEIGHT = 48;
+// Mesmo appId do package.json (build.appId). É essa identidade que faz o
+// Windows agrupar janela, bandeja e o ícone fixado na barra de tarefas
+// como um app só. Definir cedo, antes de criar qualquer janela.
+const APP_ID = 'br.com.winzapp.app';
+if (process.platform === 'win32') {
+  app.setAppUserModelId(APP_ID);
+}
 
 const ACCOUNTS = [
   { id: 'pessoal', label: 'Pessoal', partition: 'persist:pessoal' },
@@ -674,7 +681,6 @@ if (!gotLock) {
   app.on('second-instance', showWindow);
 
   app.whenReady().then(() => {
-    app.setAppUserModelId('br.com.winzapp.app');
     settings = loadSettings();
     activeAccount = settings.activeAccount;
 

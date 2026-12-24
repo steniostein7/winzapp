@@ -47,6 +47,31 @@ Versão 0.2.
 > porque o executável não tem assinatura digital. Clique em **Mais informações →
 > Executar assim mesmo**. Isso é esperado em app sem certificado de assinatura.
 
+### Ícone na barra de tarefas: use o build do GitHub Actions
+
+Se você fixar o Winzapp na barra de tarefas e o ícone virar o do Electron,
+o pacote foi gerado a partir do Linux. Nesse build o `Winzapp.exe` sai sem
+ícone embutido (`signAndEditExecutable=false`, porque embutir ícone e
+metadados no executável exige ferramenta do Windows): a janela e a bandeja
+mostram o ícone certo do Winzapp, mas o Windows usa o ícone do arquivo
+`.exe` para o item fixado, e esse é o padrão do Electron.
+
+A correção é usar um pacote compilado no Windows, onde o ícone é embutido
+no executável:
+
+- **GitHub Actions (recomendado)**: o workflow
+  `.github/workflows/build-windows.yml` compila em `windows-latest` com
+  `signAndEditExecutable=true`. Para baixar: aba **Actions** do repositório
+  → execução **Build Windows** → artifact **Winzapp-windows** (o `.zip`
+  dentro dele). Em versões marcadas com tag `v*`, o mesmo `.zip` também
+  fica anexado à **Release** correspondente.
+- **No seu próprio Windows**: `build-windows.bat` (opção 2 abaixo) também
+  embute o ícone certo.
+
+Depois de trocar pelo pacote novo, desfixe o ícone antigo da barra de
+tarefas e fixe de novo a partir do `Winzapp.exe` novo, para o Windows não
+reaproveitar o atalho com o ícone do Electron.
+
 ### Opção 2 — compilar no seu Windows (um comando)
 
 Pré-requisito: [Node.js LTS](https://nodejs.org) instalado.
@@ -82,9 +107,10 @@ npm start
   notificação dentro do próprio WhatsApp Web.
 - Sem assinatura digital: aviso do SmartScreen na primeira execução (ver acima).
 - O `.zip` gerado a partir do Linux (sem wine) traz o `Winzapp.exe` com o ícone
-  padrão do Electron no arquivo, porque embutir ícone/metadados no executável
-  exige ferramenta do Windows; a janela e a bandeja usam o ícone certo do Winzapp.
-  Compilando pelo `build-windows.bat` no próprio Windows, o ícone é embutido.
+  padrão do Electron no arquivo, e é esse ícone que aparece ao fixar na barra
+  de tarefas. Use o pacote do GitHub Actions ou compile pelo
+  `build-windows.bat` no Windows para ter o ícone do Winzapp embutido
+  (ver "Ícone na barra de tarefas" acima).
 - Atualizações são manuais: baixar/compilar a versão nova e substituir a pasta.
   As sessões das contas ficam em `%APPDATA%\Winzapp` e sobrevivem à troca do executável.
 
@@ -101,6 +127,8 @@ npm start
 
 ```
 winzapp/
+├── .github/workflows/
+│   └── build-windows.yml  # build no Windows (ícone embutido) + Release em tag
 ├── build-windows.bat      # compila o .zip no Windows com um clique
 ├── package.json           # scripts e configuração do electron-builder
 ├── build/
@@ -116,7 +144,8 @@ winzapp/
 │   ├── settings.css
 │   └── settings.js
 └── tools/
-    └── generate-icon.py   # gera o ícone genérico (requer Pillow)
+    ├── generate-icon.js   # gera o ícone genérico (só Node, usado no build)
+    └── generate-icon.py   # alternativa em Python (requer Pillow)
 ```
 
 ## Atalhos
